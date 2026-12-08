@@ -19,8 +19,12 @@ theme-switch --restore --no-reload      # write settings without contacting apps
 
 The bundled themes are Nord, Dracula, Everforest, Gruvbox, Tokyo Night, and all
 four Catppuccin flavours: Mocha, Macchiato, Frappé and Latte. `catpuccin` and
-`tokyonight` are accepted aliases too. Each preset includes an original 3840×2400
-procedural pixel landscape; regenerate them with `python3 scripts/generate-theme-wallpapers.py`.
+`tokyonight` are accepted aliases too. Each preset uses the same 3840×2160
+`~/.config/hypr/wallpapers/current/nord-pixel.png` artwork with a matching six-colour
+palette. Nord keeps the original image unchanged. The other presets replace only
+the PNG palette, preserving every pixel and its sharp edges. Shared colour ramps
+match the portfolio's `scripts/build-backdrops.py`; regenerate them with
+`python3 scripts/generate-theme-wallpapers.py`.
 No downloads or Python packages are needed to switch themes (Python 3.11+).
 
 ## Installation
@@ -106,8 +110,10 @@ theme-switch my-theme --wallpaper ~/Pictures/my-theme.webp
 That choice is remembered. Put more PNG/JPG/WebP images in
 `themes/my-theme/wallpapers/` to include them in its wallpaper picker. Nord's
 picker also includes the original `~/.config/hypr/wallpapers/current/` collection.
-Preset palette provenance is recorded in each JSON file. The wallpaper art is
-original procedural work; its generator is included in the repository.
+Preset palette provenance is recorded in each JSON file. Wallpaper variants are
+derived from the existing tracked `nord-pixel.png`; its original file is never
+modified. The palette-swap script is included in the repository and has no external
+dependencies. Your own remembered wallpaper choices are still preserved.
 
 ## State and recovery
 

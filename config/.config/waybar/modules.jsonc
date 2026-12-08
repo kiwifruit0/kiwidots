@@ -14,15 +14,13 @@
     "persistent-workspaces": {
       "*": 3
     },
-    "cursor": true,
-    "on-scroll-down": "hyprctl dispatch workspace r-1",
-    "on-scroll-up": "hyprctl dispatch workspace next"
+    "cursor": true
   },
   "hyprland/window": {
     "max-length": 45
   },
   "clock": {
-    "tooltip-format": "<tt><small>{calendar}</small></tt>",
+    "tooltip-format": "{:%H:%M:%S}\n\n<tt><small>{calendar}</small></tt>",
     "format": "{:%d - %H:%M}",
     "format-alt": "{:%a %d %b - %H:%M}",
     "calendar": {

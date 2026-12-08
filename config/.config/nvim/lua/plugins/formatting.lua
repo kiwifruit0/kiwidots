@@ -33,6 +33,21 @@ return {
             }
           end,
         },
+        ejs_beautify = {
+          inherit = "html_beautify",
+          append_args = {
+            "--indent-size=2",
+            "--indent-inner-html",
+            "--end-with-newline",
+            "--templating=erb",
+            "--templating=handlebars",
+            -- Preserve EJS expressions inside script and style blocks.
+            "--content-unformatted=script",
+            "--content-unformatted=style",
+            "--content-unformatted=pre",
+            "--content-unformatted=textarea",
+          },
+        },
         prettier = {
           options = { ft_parsers = { vil = "json" } },
         },

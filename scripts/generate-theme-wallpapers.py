@@ -1,83 +1,67 @@
 #!/usr/bin/env python3
-"""Original procedural pixel landscapes. Rebuild bundled PNGs without dependencies."""
-import json
-import math
+"""Recolour nord-pixel.png by replacing its six-colour indexed PNG palette.
+
+Uses the portfolio's build-backdrops.py colour ramps for shared themes. PNG pixel
+indices, compression, dimensions and every other chunk remain byte-for-byte intact.
+Only palette bytes and their checksum change. No image libraries are needed.
+"""
 from pathlib import Path
-import random
 import struct
 import zlib
 
-ROOT = Path(__file__).resolve().parents[1] / 'config/.config/desktop-theme'
-W, H, SCALE = 480, 300, 8
+ROOT = Path(__file__).resolve().parents[1]
+SOURCE = ROOT / 'config/.config/hypr/wallpapers/current/nord-pixel.png'
+OUT_DIR = ROOT / 'config/.config/desktop-theme/wallpapers'
+
+# Shared ramps come from ~/dev/other/portfolio/scripts/build-backdrops.py.
+# Latte reverses the ramp so the artwork fits the light desktop palette.
+RAMPS = {
+    'tokyo-night': ('#14151f', '#414a72'),
+    'gruvbox': ('#1e1c1a', '#574c3c'),
+    'catppuccin-mocha': ('#14141f', '#454764'),
+    'everforest': ('#1f262a', '#4b5a54'),
+    'catppuccin-latte': ('#f2f4f8', '#8f93a6'),
+    'dracula': ('#1b1c26', '#514560'),
+    'catppuccin-frappe': ('#20232f', '#535974'),
+    'catppuccin-macchiato': ('#191b28', '#4b506c'),
+}
 
 
-def rgb(color):
-    return tuple(int(color[i:i+2],16) for i in (1,3,5))
+def rgb(value):
+    return tuple(int(value[i:i+2], 16) for i in (1, 3, 5))
 
 
-def blend(a,b,t):
-    return tuple(round(x*(1-t)+y*t) for x,y in zip(a,b))
+def recolor(image, shadow, highlight):
+    if len(image) < 33 or image[:8] != b'\x89PNG\r\n\x1a\n' or image[25] != 3:
+        raise ValueError('Expected an indexed PNG source image.')
+    offset = 8
+    while offset + 12 <= len(image):
+        length = struct.unpack('!I', image[offset:offset+4])[0]
+        kind = image[offset+4:offset+8]
+        if offset + length + 12 > len(image):
+            raise ValueError('Truncated PNG chunk.')
+        if kind == b'PLTE':
+            palette = bytearray(image[offset+8:offset+8+length])
+            if length != 18:
+                raise ValueError('Expected the original six-colour wallpaper palette.')
+            order = sorted(range(6), key=lambda i: sum(v*w for v,w in zip(palette[i*3:i*3+3], (.2126, .7152, .0722))))
+            a, b = rgb(shadow), rgb(highlight)
+            for rank, index in enumerate(order):
+                for channel in range(3):
+                    palette[index*3+channel] = round(a[channel] + rank/5 * (b[channel]-a[channel]))
+            chunk = kind + palette
+            return image[:offset+4] + chunk + struct.pack('!I', zlib.crc32(chunk)) + image[offset+length+12:]
+        offset += length + 12
+    raise ValueError('Source PNG has no palette.')
 
 
-def landscape(p):
-    c={k:rgb(v) for k,v in p['colors'].items()}
-    rng=random.Random(37)
-    pixels=[[blend(c['bg'],c['secondary'],.025 + .065*y/H) for _ in range(W)] for y in range(H)]
-    def rect(x,y,w,h,color):
-        left, right = max(0,x), min(W,x+w)
-        if right <= left:
-            return
-        for yy in range(max(0,y),min(H,y+h)):
-            pixels[yy][left:right]=[color]*(right-left)
-    # Sparse stars and an off-centre stepped moon leave a quiet central workspace.
-    for _ in range(100):
-        x,y=rng.randrange(W),rng.randrange(12,130)
-        rect(x,y,1,1,blend(c['bg'],c['fg'],rng.uniform(.2,.55)))
-    mx,my,r=365,66,21
-    for y in range(my-r,my+r+1):
-        width=int(math.sqrt(max(0,r*r-(y-my)**2)))
-        rect(mx-width,y,width*2+1,1,blend(c['fg'],c['accent'],.25))
-    # Quantised, layered terrain and a narrow reflective lake.
-    for layer,(base,amp,color) in enumerate([(151,25,blend(c['bg'],c['accent'],.18)),(181,29,blend(c['bg'],c['secondary'],.15)),(224,20,c['surface'])]):
-        for x in range(W):
-            y=round((base+math.sin(x/49+layer*2)*amp+math.sin(x/21+layer)*amp*.32)/2)*2
-            rect(x,y,1,H-y,color)
-    lake=blend(c['bg'],c['cyan'],.075)
-    for y in range(235,H):
-        half=int(10+(y-235)*1.9)
-        rect(300-half,y,half*2,1,lake)
-        if y%5==0:
-            half=int(4+(y-235)*.2)
-            rect(300-half+rng.randrange(-4,5),y,half*2,1,blend(lake,c['secondary'],.2))
-    # Procedural conifers frame the scene; the selected palette governs every pixel.
-    for layer in (0,1):
-        for x in range(-12,W+15,rng.randrange(14,19)):
-            if 245<x<380:
-                continue
-            y=H-18 if layer else 240+rng.randrange(-6,12)
-            height=rng.randrange(26,67) if layer else rng.randrange(16,35)
-            color=blend(c['bg'],(0,0,0),.28 if layer else .1)
-            rect(x,y-height//3,2,height//3+4,color)
-            for yy in range(height):
-                width=int(yy/height*height*.25)
-                if yy%9<2:
-                    width=max(0,width-3)
-                rect(x-width,y-height+yy,width*2+1,1,color)
-    return pixels
+def main():
+    image = SOURCE.read_bytes()
+    OUT_DIR.mkdir(parents=True, exist_ok=True)
+    (OUT_DIR / 'nord.png').write_bytes(image)
+    for slug, (shadow, highlight) in RAMPS.items():
+        (OUT_DIR / (slug+'.png')).write_bytes(recolor(image, shadow, highlight))
 
 
-def png(path,pixels):
-    def chunk(kind,data):
-        return struct.pack('!I',len(data))+kind+data+struct.pack('!I',zlib.crc32(kind+data))
-    raw=bytearray()
-    for row in pixels:
-        line=b'\0'+b''.join(bytes(color)*SCALE for color in row)
-        raw.extend(line*SCALE)
-    path.write_bytes(b'\x89PNG\r\n\x1a\n'+chunk(b'IHDR',struct.pack('!2I5B',W*SCALE,H*SCALE,8,2,0,0,0))+
-                     chunk(b'tEXt',b'Source\0Original procedural artwork; scripts/generate-theme-wallpapers.py')+
-                     chunk(b'IDAT',zlib.compress(raw,9))+chunk(b'IEND',b''))
-
-
-if __name__=='__main__':
-    for path in (ROOT/'palettes').glob('*.json'):
-        png(ROOT/'wallpapers'/(path.stem+'.png'),landscape(json.loads(path.read_text())))
+if __name__ == '__main__':
+    main()

@@ -65,6 +65,8 @@ class ThemeTests(unittest.TestCase):
                 self.assertTrue((self.current()/'wallpaper').read_bytes().startswith(b'\x89PNG'))
                 image=(self.current()/'wallpaper').read_bytes()
                 width,height=struct.unpack('!II',image[16:24])
+                self.assertEqual((width,height),(3840,2160))
+                self.assertEqual((image[24],image[25]),(4,3))
                 offset,compressed=8,b''
                 while offset<len(image):
                     size=struct.unpack('!I',image[offset:offset+4])[0]
@@ -72,8 +74,9 @@ class ThemeTests(unittest.TestCase):
                         compressed+=image[offset+8:offset+8+size]
                     offset+=size+12
                 raw=zlib.decompress(compressed)
-                self.assertEqual(len(raw),height*(1+width*3))
-                self.assertEqual(set(raw[::1+width*3]),{0})
+                row_bytes=1+(width*image[24]+7)//8
+                self.assertEqual(len(raw),height*row_bytes)
+                self.assertTrue(set(raw[::row_bytes]) <= {0,1,2,3,4})
                 self.assertEqual(len(plistlib.loads((self.current()/'kiwidots.tmTheme').read_bytes())['settings']),13)
                 tomllib.loads((self.current()/'prompt.toml').read_text())
                 self.assertIn('gtk-theme-name=Kiwidots',(self.current()/'gtk-4-settings.ini').read_text())
@@ -286,12 +289,42 @@ vim.g.nord_disable_background = true
 vim.o.background = "dark"
 vim.cmd.colorscheme("nord")
 local original = {}
-for _, group in ipairs({ "String", "Keyword", "Comment", "Function", "@function", "@variable", "@type" }) do
+for _, group in ipairs({ "String", "Keyword", "Comment", "Function", "@function", "@variable", "@type",
+  "Headline1", "Headline2", "Headline3", "Headline4", "Headline5", "Headline6", "CodeBlock", "Dash", "Quote" }) do
   original[group] = vim.api.nvim_get_hl(0, {name=group, link=false})
 end
 local desktop = require("config.desktop-theme")
 desktop.setup()
 assert(vim.g.colors_name == "nord", "Original Nord plugin was not selected")
+local headlines
+if vim.fn.isdirectory(vim.env.TEST_HEADLINES_CONFIG) == 1 then
+  vim.opt.rtp:prepend(vim.env.TEST_HEADLINES_CONFIG)
+  headlines = require("headlines")
+  headlines.setup(dofile(vim.env.TEST_NVIM_CONFIG .. "/lua/plugins/markdown.lua")[2].opts)
+end
+local function check_headlines(theme)
+  for level = 1, 6 do
+    local name = "Headline" .. level
+    local heading = vim.api.nvim_get_hl(0, {name=name, link=false})
+    assert(heading.bg ~= nil, theme .. ": heading background missing")
+    if headlines then
+      local reverse = headlines.make_reverse_highlight(name)
+      assert(vim.api.nvim_get_hl(0, {name=reverse, link=false}).fg == heading.bg,
+        theme .. ": bright or stale heading padding")
+    end
+    if theme ~= "nord" then
+      local palette = desktop.palette()
+      for _, offset in ipairs({0, 8, 16}) do
+        local base = math.floor(tonumber(palette.bg:sub(2), 16) / 2^offset) % 256
+        local tint = math.floor(heading.bg / 2^offset) % 256
+        assert(math.abs(tint-base) <= 24, theme .. ": heading background is too bright")
+      end
+      if palette.variant == "light" then
+        assert(heading.fg == tonumber(palette.fg:sub(2),16), "Light-theme headings need readable text")
+      end
+    end
+  end
+end
 local lualine
 if vim.fn.isdirectory(vim.env.TEST_LUALINE_CONFIG) == 1 then
   vim.opt.rtp:prepend(vim.env.TEST_LUALINE_CONFIG)
@@ -315,6 +348,7 @@ for _, palette in ipairs(vim.fn.glob(vim.env.TEST_PALETTE_DIR .. "/*.json", fals
   vim.fn.system({"python3", vim.env.TEST_THEME_ENGINE, theme, "--no-reload"})
   assert(vim.v.shell_error == 0)
   vim.api.nvim_exec_autocmds("FocusGained", {})
+  check_headlines(theme)
   if lualine then
     assert(vim.api.nvim_get_hl(0, {name="lualine_c_normal"}).bg ~= nil,
       "Switching on focus cleared Lualine: " .. theme)
@@ -354,6 +388,7 @@ vim.cmd.qa()
             'TEST_NORD_CONFIG':str(Path.home()/'.local/share/nvim/lazy/nord.nvim'),
             'TEST_LUALINE_CONFIG':str(Path.home()/'.local/share/nvim/lazy/lualine.nvim'),
             'TEST_IBL_CONFIG':str(Path.home()/'.local/share/nvim/lazy/indent-blankline.nvim'),
+            'TEST_HEADLINES_CONFIG':str(Path.home()/'.local/share/nvim/lazy/headlines.nvim'),
             'TEST_THEME_ENGINE':str(self.root/'engine.py'),'TEST_PALETTE_DIR':str(self.root/'palettes')},
             capture_output=True,text=True,timeout=12)
         self.assertEqual(result.returncode,0,result.stderr)

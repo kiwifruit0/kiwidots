@@ -79,11 +79,7 @@ alias leet='nvim leetcode.nvim'
 alias ablewine='WINEPREFIX=/home/kiwi/apps/ableton/.ableton-wine'
 alias omp='oh-my-posh'
 alias wlc="wl-copy"
-
-# tmux aliases
-alias tn='tmux new-session -s'
-alias tl='tmux list-sessions'
-alias ta='tmux attach-session'
+alias gcloud="/opt/google-cloud-cli/bin/gcloud"
 
 # ------------------------------
 # other
@@ -112,3 +108,11 @@ _kiwidots_theme_refresh() {
 autoload -Uz add-zsh-hook
 add-zsh-hook precmd _kiwidots_theme_refresh
 _kiwidots_theme_refresh
+
+# ------------------------------
+# functions
+# ------------------------------
+worktimer() {
+  termdown -B $1 && mpg123 -q ~/media/music/notification.mp3 && notify-send -u critical "$1 work timer finished"
+}
+

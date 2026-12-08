@@ -38,7 +38,11 @@ return {
     },
     ruff = {},
     texlab = {}, -- VimTeX handles compilation and PDF navigation.
-    ts_ls = {},
+    ts_ls = {
+      init_options = {
+        preferences = { includePackageJsonAutoImports = "on" },
+      },
+    },
   },
 
   -- Mason package names for formatters, linters, and existing debug adapters.
@@ -67,6 +71,7 @@ return {
     css = { "prettier" },
     scss = { "prettier" },
     html = { "prettier" },
+    ejs = { "ejs_beautify" }, -- html-beautify from the npm package js-beautify.
     yaml = { "prettier" },
     markdown = { "prettier" },
   },

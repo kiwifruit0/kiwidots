@@ -65,3 +65,19 @@ h("NeoTreeDirectoryIcon", { fg = c.accent })
 h("NeoTreeGitModified", { fg = c.yellow })
 h("NeoTreeGitUntracked", { fg = c.green })
 h("NoiceCmdlinePopupBorder", { fg = c.accent })
+
+-- Match Nord's subtle Headlines tints; its padding glyphs need the same colour.
+for level, color in ipairs({ c.orange, c.yellow, c.green, c.accent, c.magenta, c.fg }) do
+  local channels = {}
+  for _, offset in ipairs({ 2, 4, 6 }) do
+    channels[#channels + 1] = math.floor((10 * tonumber(c.bg:sub(offset, offset + 1), 16)
+      + tonumber(color:sub(offset, offset + 1), 16)) / 11 + 0.5)
+  end
+  local background = string.format("#%02x%02x%02x", unpack(channels))
+  h("Headline" .. level, { fg = c.variant == "light" and c.fg or color, bg = background, bold = true })
+  h("Headline" .. level .. "Reverse", { fg = background })
+end
+h("Headline", { link = "Headline1" })
+h("CodeBlock", { bg = c.surface })
+h("Dash", { fg = c.raised, bold = true })
+h("Quote", { fg = c.secondary })

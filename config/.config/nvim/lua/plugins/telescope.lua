@@ -6,7 +6,19 @@ return {
 		keys = {
 			{ "<leader>ff", "<cmd>Telescope find_files<cr>", desc = "Telescope find files" },
 			{ "<leader>fg", "<cmd>Telescope git_files<cr>", desc = "Telescope find git files" },
-			{ "<leader>fs", "<cmd>Telescope live_grep<cr>", desc = "Search within files" },
+			{
+				"<leader>fs",
+				function()
+					local actions = require("telescope.actions")
+					require("telescope.builtin").live_grep({
+						mappings = {
+							i = { ["<CR>"] = actions.select_default + actions.center },
+							n = { ["<CR>"] = actions.select_default + actions.center },
+						},
+					})
+				end,
+				desc = "Search within files",
+			},
 			{
 				"<leader>fh",
 				function()

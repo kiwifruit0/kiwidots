@@ -46,7 +46,7 @@ hl.env("SUDO_EDITOR", "/usr/bin/nvim")
 hl.env("EDITOR", "/usr/bin/nvim")
 hl.env("GDK_SCALE", "2")
 hl.env("GTK_DPI_SCALE", "1")
-hl.env("QT_SCALE_FACTOR", "2")
+hl.env("QT_SCALE_FACTOR", "1")
 hl.env("QT_QPA_PLATFORMTHEME", "qt5ct")
 
 hl.config({
